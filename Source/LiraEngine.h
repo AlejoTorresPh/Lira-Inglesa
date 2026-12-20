@@ -61,11 +61,11 @@ namespace lira
             const float v      = juce::jlimit (0.0f, 1.0f, velocity);
             const float vShape = 0.8f + dynamic * (v - 0.8f);   // dynamic=0: fuerza constante
             const float bright = 0.25f + 0.75f * vShape;        // mas fuerte = mas brillo
-            gain = 0.30f * vShape;
+            gain = (wood ? 0.30f : 0.24f) * vShape;
 
-            static constexpr float metalRatio[5] = { 1.0f, 1.0035f, 2.756f, 5.404f, 8.933f };
-            static constexpr float metalAmp  [5] = { 1.00f, 0.20f,  0.34f,  0.20f,  0.10f  };
-            static constexpr float metalT60  [5] = { 1.00f, 0.85f,  0.38f,  0.20f,  0.11f  };
+            static constexpr float metalRatio[7] = { 1.0f, 1.0035f, 2.756f, 5.404f, 8.933f, 13.34f, 18.64f };
+            static constexpr float metalAmp  [7] = { 1.00f, 0.28f,  0.55f,  0.42f,  0.30f,  0.18f,  0.10f  };
+            static constexpr float metalT60  [7] = { 1.00f, 0.90f,  0.60f,  0.40f,  0.28f,  0.18f,  0.12f  };
             static constexpr float woodRatio [3] = { 1.0f, 3.0f, 6.0f };
             static constexpr float woodAmp   [3] = { 1.00f, 0.55f, 0.22f };
             static constexpr float woodT60   [3] = { 1.00f, 0.42f, 0.20f };
@@ -73,9 +73,9 @@ namespace lira
             const float* ratio = wood ? woodRatio : metalRatio;
             const float* amp   = wood ? woodAmp   : metalAmp;
             const float* t60s  = wood ? woodT60   : metalT60;
-            const int    count = wood ? 3 : 5;
+            const int    count = wood ? 3 : 7;
 
-            const float t60 = sustainToT60 (sustain) * (wood ? 0.35f : 1.0f)
+            const float t60 = sustainToT60 (sustain) * (wood ? 0.35f : 1.4f)
                               * juce::jlimit (0.45f, 1.6f, std::pow (440.0f / freq, 0.35f));
             const float twoPi = juce::MathConstants<float>::twoPi;
 
@@ -98,9 +98,9 @@ namespace lira
             }
 
             // "clic" de la baqueta
-            clickEnv   = (wood ? 0.35f : 0.12f) * (0.3f + 0.7f * vShape);
-            clickDecay = std::exp (-1.0f / ((float) sr * (wood ? 0.004f : 0.0022f)));
-            clickCoef  = wood ? 0.20f : 0.55f;
+            clickEnv   = (wood ? 0.35f : 0.16f) * (0.3f + 0.7f * vShape);
+            clickDecay = std::exp (-1.0f / ((float) sr * (wood ? 0.004f : 0.0015f)));
+            clickCoef  = wood ? 0.20f : 0.85f;
             seed       = newStamp * 2654435761u + 12345u;
 
             // posicion estereo: graves a la izquierda, agudos a la derecha
@@ -162,7 +162,7 @@ namespace lira
     private:
         struct Mode { float re = 0, im = 0, cr = 0, ci = 0; };
 
-        std::array<Mode, 5> modes {};
+        std::array<Mode, 7> modes {};
         int numModes = 0;
         float gain = 0, gainL = 0, gainR = 0;
         float masterEnv = 1.0f, relMul = 1.0f;
