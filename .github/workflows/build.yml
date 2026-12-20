@@ -1,0 +1,71 @@
+name: Compilar LIRA INGLESA
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # necesario para adjuntar los .zip a una Release
+
+jobs:
+  build:
+    name: VST3 ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar (CMake descarga JUCE automaticamente)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      - name: Empaquetar el .vst3
+        shell: bash
+        run: |
+          set -e
+          BUNDLE="$(find build -type d -name 'LIRA INGLESA.vst3' | head -n 1)"
+          echo "Bundle encontrado: $BUNDLE"
+          test -n "$BUNDLE"
+          mkdir -p dist
+          cp -R "$BUNDLE" dist/
+          if [ "${{ matrix.name }}" = "macOS" ]; then
+            # firma "ad hoc" (obligatoria en Apple Silicon para poder cargar el plugin)
+            codesign --force --deep --sign - "dist/LIRA INGLESA.vst3"
+          fi
+          cd dist
+          cmake -E tar cf "../LIRA-INGLESA-${{ matrix.name }}-VST3.zip" --format=zip -- "LIRA INGLESA.vst3"
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: LIRA-INGLESA-${{ matrix.name }}-VST3
+          path: LIRA-INGLESA-${{ matrix.name }}-VST3.zip
+          if-no-files-found: error
+
+  release:
+    name: Publicar Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefactos
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artefactos/*.zip
+          generate_release_notes: true
