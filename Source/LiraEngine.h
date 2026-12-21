@@ -12,9 +12,14 @@
 
 namespace lira
 {
-    inline constexpr int kFirstNote = 60;   // C5 en la convencion de FL Studio
-    inline constexpr int kLastNote  = 100;  // E8
-    inline constexpr int kNumNotes  = kLastNote - kFirstNote + 1;   // 41 barras
+    // Dos grupos de barras (convencion de FL Studio: C5 = MIDI 60):
+    //   izquierda: A#5..G6  (MIDI 70..79, 10 barras)
+    //   derecha:   A6..B7   (MIDI 81..95, 15 barras)
+    inline constexpr int kFirstNote = 70;
+    inline constexpr int kLastNote  = 95;
+    inline constexpr int kNumNotes  = kLastNote - kFirstNote + 1;   // 26 posiciones (la 80 no existe)
+
+    inline bool isPlayable (int midi) noexcept { return midi >= kFirstNote && midi <= kLastNote && midi != 80; }
     inline constexpr int kMaxVoices = 32;
 
     inline bool isBlackKey (int midi) noexcept

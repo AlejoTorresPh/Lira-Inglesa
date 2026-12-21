@@ -37,6 +37,7 @@ private:
     {
         int note = 0;
         bool black = false;
+        bool valid = false;
         juce::Rectangle<float> rect;
         float glow = 0.0f;
         juce::Image image;
@@ -46,6 +47,7 @@ private:
     {
         juce::Rectangle<float> rect;
         bool black = false;
+        bool valid = false;
     };
 
     void timerCallback() override;

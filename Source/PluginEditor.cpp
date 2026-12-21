@@ -7,11 +7,12 @@ namespace
     // --- geometria (coordenadas base, la ventana es de 860 x 584) -------------
     constexpr int   kW = 860, kH = 584;
     constexpr float kHeaderH = 70.0f, kTrayBottom = 396.0f, kStripTop = 512.0f;
-    constexpr float kInstX = 22.0f, kPitch = 34.0f, kBarW = 29.0f, kBlackW = 21.0f;
+    constexpr float kInstX = 50.0f, kPitch = 46.0f, kBarW = 40.0f, kBlackW = 28.0f, kGap = 70.0f;
+    constexpr int   kLeftNaturals = 6;       // barras naturales del grupo izquierdo (B C D E F G)
     constexpr float kBarMargin = 7.0f;
     constexpr float kFrontCY = 298.0f, kBackCY = 170.0f;
-    constexpr float kKeysX = 12.0f, kKeysY = 522.0f, kKeysW = 836.0f, kKeysH = 54.0f;
-    constexpr int   kNumWhite = 24;
+    constexpr float kKeysStart = 32.0f, kKeysSpan = 796.0f, kKeysY = 522.0f, kKeysH = 54.0f;
+    constexpr int   kNumWhite = 15;
 
     const char* const kLetter[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     const char* const kSolfe [12] = { "Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
@@ -22,8 +23,8 @@ namespace
     }
 
     // altura de las barras segun su posicion (graves largas, agudas cortas)
-    float frontHeight (float idx) { return jmap (idx / 23.0f, 152.0f, 104.0f); }
-    float backHeight  (float idx) { return jmap (idx / 23.0f, 104.0f, 70.0f); }
+    float frontHeight (float idx) { return jmap (idx / 14.0f, 152.0f, 104.0f); }
+    float backHeight  (float idx) { return jmap (idx / 14.0f, 104.0f, 70.0f); }
 
     void drawVinyl (Graphics& g, Rectangle<float> r, int seed)
     {
@@ -206,34 +207,43 @@ float LiraEditor::displayScale() const
 //==============================================================================
 void LiraEditor::buildLayout()
 {
-    int nat = 0;
+    int nat = 0;      // barras naturales colocadas hasta ahora
     for (int i = 0; i < lira::kNumNotes; ++i)
     {
         auto& b = bars[(size_t) i];
+        auto& k = keys[(size_t) i];
         b.note  = lira::kFirstNote + i;
         b.black = lira::isBlackKey (b.note);
-
-        auto& k = keys[(size_t) i];
+        b.valid = lira::isPlayable (b.note);
         k.black = b.black;
+        k.valid = b.valid;
 
-        const float kw = kKeysW / (float) kNumWhite;
+        if (! b.valid)
+        {
+            b.rect = {};
+            k.rect = {};
+            continue;
+        }
+
+        const float kw    = kKeysSpan / (float) kNumWhite;
+        const float shift = nat >= kLeftNaturals ? kGap : 0.0f;       // hueco entre los dos grupos
 
         if (! b.black)
         {
             const float h = frontHeight ((float) nat);
-            const float x = kInstX + (float) nat * kPitch + (kPitch - kBarW) * 0.5f;
+            const float x = kInstX + (float) nat * kPitch + shift + (kPitch - kBarW) * 0.5f;
             b.rect = { x, kFrontCY - h * 0.5f, kBarW, h };
-            k.rect = { kKeysX + (float) nat * kw, kKeysY, kw, kKeysH };
+            k.rect = { kKeysStart + (float) nat * kw, kKeysY, kw, kKeysH };
             ++nat;
         }
         else
         {
             const float h  = backHeight ((float) (nat - 1));
-            const float cx = kInstX + (float) nat * kPitch;
+            const float cx = kInstX + (float) nat * kPitch + shift;
             b.rect = { cx - kBlackW * 0.5f, kBackCY - h * 0.5f, kBlackW, h };
 
             const float bw = kw * 0.60f;
-            k.rect = { kKeysX + (float) nat * kw - bw * 0.5f, kKeysY, bw, kKeysH * 0.62f };
+            k.rect = { kKeysStart + (float) nat * kw - bw * 0.5f, kKeysY, bw, kKeysH * 0.62f };
         }
     }
 }
@@ -363,7 +373,8 @@ Image LiraEditor::renderBar (const Bar& b) const
 void LiraEditor::rebuildBarImages()
 {
     for (auto& b : bars)
-        b.image = renderBar (b);
+        if (b.valid)
+            b.image = renderBar (b);
 }
 
 void LiraEditor::paintBackground (Graphics& g) const
@@ -387,14 +398,20 @@ void LiraEditor::paintBackground (Graphics& g) const
     drawLatch (g, { W - 46.0f, kTrayBottom - 12.0f, 36.0f, 26.0f });
 
     // ---- rieles de las barras
-    auto frontY = [] (float x, float f)
+    auto natIdx = [] (float x)      // indice (fraccionario) de la barra natural que esta en x
     {
-        const float h = frontHeight ((x - kInstX - kPitch * 0.5f) / kPitch);
+        const float mid   = kInstX + (float) kLeftNaturals * kPitch + kGap * 0.5f;
+        const float shift = x > mid ? kGap : 0.0f;
+        return (x - kInstX - shift) / kPitch - 0.5f;
+    };
+    auto frontY = [natIdx] (float x, float f)
+    {
+        const float h = frontHeight (natIdx (x));
         return kFrontCY - h * 0.5f + f * h;
     };
-    auto backY = [] (float x, float f)
+    auto backY = [natIdx] (float x, float f)
     {
-        const float h = backHeight ((x - kInstX) / kPitch - 1.0f);
+        const float h = backHeight (natIdx (x) - 0.5f);
         return kBackCY - h * 0.5f + f * h;
     };
     auto rail = [&g] (float x0, float x1, std::function<float (float)> y)
@@ -410,12 +427,20 @@ void LiraEditor::paintBackground (Graphics& g) const
         g.setColour (Colour (0xff767676).withAlpha (0.75f));
         g.strokePath (p, PathStrokeType (1.1f));
     };
-    const float fx0 = kInstX - 8.0f, fx1 = kInstX + 24.0f * kPitch + 8.0f;
-    const float bx0 = kInstX + kPitch - 16.0f, bx1 = kInstX + 23.0f * kPitch + 16.0f;
+
+    const float rightX = kInstX + (float) kLeftNaturals * kPitch + kGap;     // inicio del grupo derecho
     for (float f : { 0.224f, 0.776f })
     {
-        rail (bx0, bx1, [=] (float x) { return backY (x, f); });
-        rail (fx0, fx1, [=] (float x) { return frontY (x, f); });
+        // fila trasera (sostenidos): A#..F#  |  A#..A#
+        rail (kInstX - kBlackW * 0.5f - 8.0f, kInstX + 5.0f * kPitch + kBlackW * 0.5f + 8.0f,
+              [=] (float x) { return backY (x, f); });
+        rail (rightX + kPitch - kBlackW * 0.5f - 8.0f, kInstX + 14.0f * kPitch + kGap + kBlackW * 0.5f + 8.0f,
+              [=] (float x) { return backY (x, f); });
+        // fila delantera (naturales): B..G  |  A..B
+        rail (kInstX - 10.0f, kInstX + (float) kLeftNaturals * kPitch + 10.0f,
+              [=] (float x) { return frontY (x, f); });
+        rail (rightX - 10.0f, kInstX + 15.0f * kPitch + kGap + 10.0f,
+              [=] (float x) { return frontY (x, f); });
     }
 
     // ---- cabecera dorada
@@ -466,15 +491,16 @@ void LiraEditor::paintBackground (Graphics& g) const
         g.fillPath (p2);
 
         // rango MIDI (a la derecha)
+        const Rectangle<float> rg (W - 440.0f, 0.0f, 422.0f, 0.0f);
         g.setColour (Colour (0xff2c1f06));
         g.setFont (makeFont (12.0f, false));
-        g.drawText ("Rango MIDI", Rectangle<float> (W - 250.0f, 14.0f, 232.0f, 16.0f), Justification::centredRight, false);
-        g.setFont (makeFont (17.0f, true));
-        g.drawText (String::fromUTF8 ("C5 (60) \xE2\x80\x93 E8 (100)"),
-                    Rectangle<float> (W - 250.0f, 30.0f, 232.0f, 22.0f), Justification::centredRight, false);
+        g.drawText ("Rango MIDI", rg.withY (14.0f).withHeight (16.0f), Justification::centredRight, false);
+        g.setFont (makeFont (15.5f, true));
+        g.drawText (String::fromUTF8 ("A#5 (70) \xE2\x80\x93 G6 (79)   \xC2\xB7   A6 (81) \xE2\x80\x93 B7 (95)"),
+                    rg.withY (30.0f).withHeight (22.0f), Justification::centredRight, false);
         g.setFont (makeFont (10.5f, false, true));
         g.setColour (Colour (0xff4a3810));
-        g.drawText (String::fromUTF8 ("Glockenspiel / Xylophone  \xC2\xB7  VST3"), Rectangle<float> (W - 250.0f, 50.0f, 232.0f, 14.0f),
+        g.drawText (String::fromUTF8 ("Glockenspiel / Xylophone  \xC2\xB7  VST3"), rg.withY (50.0f).withHeight (14.0f),
                     Justification::centredRight, false);
     }
 
@@ -510,7 +536,7 @@ void LiraEditor::paintBackground (Graphics& g) const
         for (int pass = 0; pass < 2; ++pass)
             for (const auto& k : keys)
             {
-                if (k.black != (pass == 1))
+                if (! k.valid || k.black != (pass == 1))
                     continue;
 
                 if (! k.black)
@@ -532,7 +558,7 @@ void LiraEditor::paintBackground (Graphics& g) const
         g.setFont (makeFont (10.0f, true));
         g.setColour (Colour (0xff3a3a3a));
         for (int i = 0; i < lira::kNumNotes; ++i)
-            if (keys[(size_t) i].black == false && (lira::kFirstNote + i) % 12 == 0)
+            if (keys[(size_t) i].valid && ! keys[(size_t) i].black && (lira::kFirstNote + i) % 12 == 0)
                 g.drawText ("C" + String ((lira::kFirstNote + i) / 12),
                             keys[(size_t) i].rect.withTrimmedTop (kKeysH - 16.0f).translated (2.0f, 0.0f),
                             Justification::centredLeft, false);
@@ -560,7 +586,7 @@ void LiraEditor::paint (Graphics& g)
     for (int pass = 0; pass < 2; ++pass)           // primero la fila trasera (sostenidos)
         for (const auto& b : bars)
         {
-            if (b.black != (pass == 0))
+            if (! b.valid || b.black != (pass == 0))
                 continue;
 
             const float dy = b.glow * 1.2f;
@@ -581,7 +607,7 @@ void LiraEditor::paint (Graphics& g)
         {
             const auto& k = keys[(size_t) i];
             const float glow = bars[(size_t) i].glow;
-            if (k.black != (pass == 1) || glow <= 0.01f)
+            if (! k.valid || k.black != (pass == 1) || glow <= 0.01f)
                 continue;
             g.setColour (Colour (0xffffc94d).withAlpha (glow * 0.95f));
             g.fillRect (k.rect.reduced (1.0f));
@@ -627,7 +653,7 @@ int LiraEditor::barAt (Point<float> p) const
 {
     for (int pass = 0; pass < 2; ++pass)           // primero las de delante
         for (int i = 0; i < lira::kNumNotes; ++i)
-            if (bars[(size_t) i].black == (pass == 1) && bars[(size_t) i].rect.contains (p))
+            if (bars[(size_t) i].valid && bars[(size_t) i].black == (pass == 1) && bars[(size_t) i].rect.contains (p))
                 return i;
     return -1;
 }

@@ -38,10 +38,10 @@ static bool renderScenario (LiraProcessor& proc, const File& out, const char* la
         midi.addEvent (MidiMessage::noteOff (1, n), 0);
     }
     run (20);
-    for (int n : { 60, 64, 67, 100 })
+    for (int n : { 70, 74, 79, 95 })
         midi.addEvent (MidiMessage::noteOn (1, n, (uint8) 90), 0);
     run (40);
-    for (int n : { 60, 64, 67, 100 })
+    for (int n : { 70, 74, 79, 95 })
         midi.addEvent (MidiMessage::noteOff (1, n), 0);
     run (80);
 
@@ -95,7 +95,8 @@ int main (int argc, char** argv)
         proc.keyboardState.noteOn (1, 72, 0.9f);
         proc.keyboardState.noteOn (1, 79, 0.7f);
         proc.keyboardState.noteOn (1, 85, 0.8f);
-        proc.keyboardState.noteOn (1, 64, 0.8f);
+        proc.keyboardState.noteOn (1, 71, 0.8f);
+        proc.keyboardState.noteOn (1, 93, 0.8f);
 
         AudioBuffer<float> b (2, 512);
         MidiBuffer m;

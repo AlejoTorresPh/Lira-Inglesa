@@ -107,7 +107,7 @@ void LiraProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         if (msg.isNoteOn())
         {
             const int n = msg.getNoteNumber();
-            if (n >= lira::kFirstNote && n <= lira::kLastNote)
+            if (lira::isPlayable (n))
             {
                 synth.noteOn (n, msg.getFloatVelocity(), sustain, dynamic, wood);
                 const auto bit = 1ull << (n - lira::kFirstNote);
@@ -118,7 +118,7 @@ void LiraProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         else if (msg.isNoteOff())
         {
             const int n = msg.getNoteNumber();
-            if (n >= lira::kFirstNote && n <= lira::kLastNote)
+            if (lira::isPlayable (n))
             {
                 synth.noteOff (n, relSec);
                 heldMask.fetch_and (~(1ull << (n - lira::kFirstNote)));
